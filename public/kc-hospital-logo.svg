@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 360" role="img" aria-labelledby="title description">
+  <title id="title">Heal With Care</title>
+  <desc id="description">Red heart-shaped hospital mark with a red medical cross and yellow accent.</desc>
+  <defs>
+    <linearGradient id="crossFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ed1c24" />
+      <stop offset=".48" stop-color="#ff3026" />
+      <stop offset=".78" stop-color="#ff9b48" />
+      <stop offset="1" stop-color="#ffe16a" />
+    </linearGradient>
+    <path id="taglineArc" d="M 34 301 Q 157 385 292 303" />
+  </defs>
+  <path d="M160 35C122 12 68 19 36 53 5 87 4 143 19 187c19 58 76 94 137 96 63 2 123-33 147-87 18-40 20-96-1-137-17-33-45-49-75-48 21 17 34 42 39 69 8 48-6 97-38 128-34 34-86 48-133 37-41-10-73-39-85-77-11-34-7-78 20-100 23-19 59-21 88-10z" fill="#ed1c24" />
+  <path d="M191 24c44-30 98-18 119 20 23 43 7 105-17 145-18 30-42 51-72 65 34-29 55-69 56-113 1-51-28-96-86-117z" fill="#ed1c24" />
+  <path d="M191 272c46-9 87-39 108-79 9-17 15-37 18-56 12 43 2 91-25 124-25 31-63 49-104 49-36 0-68-15-91-40 28 8 63 9 94 2z" fill="#f2d51f" />
+  <path d="M128 27h70v68h70v73h-70v70h-72v-70H58V96h70z" fill="#fff" stroke="#ed1c24" stroke-width="6" stroke-linejoin="miter" />
+  <path d="M132 31h62v69h70v64h-70v70h-64v-70H62v-64h70z" fill="url(#crossFill)" />
+  <path d="M132 31h62v69h70v64h-70v70h-64v-70H62v-64h70z" fill="none" stroke="#ed1c24" stroke-width="4" stroke-linejoin="miter" />
+  <text fill="#d71920" font-family="Georgia, 'Times New Roman', serif" font-size="31" font-style="italic" letter-spacing=".3">
+    <textPath href="#taglineArc" startOffset="50%" text-anchor="middle">Heal With Care</textPath>
+  </text>
+</svg>

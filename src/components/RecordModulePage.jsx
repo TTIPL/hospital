@@ -1,0 +1,366 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Download, FilePlus2, Pencil, Plus, Search, X } from 'lucide-react'
+import StatusBadge from './StatusBadge.jsx'
+import { get } from '../services/apiClient.js'
+import { reportRequestsApi } from '../modules/reportRequests/api.js'
+import { appointmentSlots, formatAppointmentSlot, formatAppointmentTicket, formatSchedule, parseSchedule, slotsForDate } from '../modules/doctors/slots.js'
+
+const fieldLabels = {
+  name: 'Full name', email: 'Email address', phone: 'Mobile number', age: 'Age', gender: 'Gender', address: 'Address',
+  patient: 'Patient', patientId: 'Patient', doctor: 'Doctor', doctorId: 'Doctor', department: 'Department', departmentId: 'Department', date: 'Date', time: 'Time',
+  genderId: 'Gender', statusId: 'Status', specialtyId: 'Specialty', roleId: 'Role', categoryId: 'Category', formatId: 'Format',
+  specialty: 'Specialty', schedule: 'Schedule', notes: 'Notes', medication: 'Medication',
+  issued: 'Issued on', refill: 'Refill', service: 'Service', amount: 'Amount', category: 'Category',
+  format: 'Format', role: 'Role', detail: 'Details', password: 'New password', reportType: 'Report type', dateFrom: 'From date', dateTo: 'To date', patientAge: 'Patient age', patientPhone: 'Patient mobile', assignedRole: 'Assigned team', pdfFileName: 'PDF', subject: 'Subject', message: 'Message', response: 'Response', created: 'Created', serialNumber: 'Serial no.',
+}
+
+const prettyLabel = (key) => ({ lastVisit: 'Last visit', lastActive: 'Last active', updated: 'Last updated', serialNumber: 'Slot ticket' }[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()))
+const dateFields = new Set(['date', 'issued', 'lastVisit', 'dateFrom', 'dateTo'])
+
+function displayValue(field, value) {
+  if (value === null || value === undefined || value === '') return '—'
+  if (field === 'schedule') return formatSchedule(value) || '—'
+  if (field === 'time') return formatAppointmentSlot(value)
+  if (dateFields.has(field) && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  }
+  return value
+}
+
+export default function RecordModulePage({ module, search, onSearch, onNotice, onError, createRequest, onCreateHandled }) {
+  const [records, setRecords] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editingRecord, setEditingRecord] = useState(null)
+  const Icon = module.icon
+  const query = search.trim().toLowerCase()
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    module.api.list()
+      .then((data) => { if (active) setRecords(data) })
+      .catch(() => { if (active) onError() })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [module, onError])
+
+  useEffect(() => {
+    if (createRequest > 0) {
+      setModalOpen(true)
+      onCreateHandled()
+    }
+  }, [createRequest, onCreateHandled])
+
+  const filteredRecords = useMemo(() => records.filter((record) =>
+    Object.values(record).some((value) => String(value).toLowerCase().includes(query))), [records, query])
+
+  const saveRecord = async (event) => {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const payload = Object.fromEntries(formData.entries())
+    try {
+      const record = editingRecord
+        ? await module.api.update(editingRecord.id, payload)
+        : await module.api.create({ ...module.defaults, ...payload })
+      setRecords((current) => editingRecord
+        ? current.map((item) => item.id === record.id ? record : item)
+        : [record, ...current])
+      const savedMessage = module.resource === 'appointments'
+        ? `Appointment ${editingRecord ? 'updated' : 'booked'}. Slot ticket: ${formatAppointmentTicket(record)}`
+        : `${module.singular[0].toUpperCase()}${module.singular.slice(1)} ${editingRecord ? 'updated' : 'added'}`
+      onNotice(!editingRecord && module.resource === 'appointments' && record.whatsapp
+        ? record.whatsapp.sent ? `${savedMessage}. WhatsApp message sent.` : `${savedMessage}. WhatsApp not sent: ${record.whatsapp.reason}.`
+        : savedMessage)
+      setModalOpen(false)
+      setEditingRecord(null)
+    } catch (error) {
+      if (error?.status && error.status < 500) {
+        onNotice(error.message)
+        return
+      }
+      onError()
+      onNotice('Unable to save. Check that the API is running.')
+    }
+  }
+
+  const updateReportRequest = async (record, action, file) => {
+    try {
+      let updated
+      if (action === 'approve') updated = await reportRequestsApi.approve(record.id)
+      if (action === 'close') updated = await reportRequestsApi.close(record.id)
+      if (action === 'upload') {
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        let binary = ''
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
+        }
+        updated = await reportRequestsApi.uploadPdf(record.id, btoa(binary))
+      }
+      setRecords((current) => current.map((item) => item.id === updated.id ? updated : item))
+      onNotice(action === 'approve' ? 'Report request approved' : action === 'upload' ? 'PDF submitted to patient' : 'Report request closed')
+    } catch (error) {
+      onNotice(error.message || 'Unable to update report request')
+    }
+  }
+
+  const openReportPdf = async (record) => {
+    try {
+      const url = await reportRequestsApi.openPdf(record.id)
+      window.open(url, '_blank', 'noopener,noreferrer')
+    } catch (error) {
+      onNotice(error.message || 'Unable to open report PDF')
+    }
+  }
+
+  return (
+    <section className="module-page">
+      <div className="module-heading">
+        <div className="module-title-group"><span className="module-icon"><Icon size={21} /></span><div><h1>{module.title}</h1><p>{module.subtitle}</p></div></div>
+        {(!module.readOnly || module.allowCreate) && <button className="button button-primary" onClick={() => { setEditingRecord(null); setModalOpen(true) }}><Plus size={17} /> Add {module.singular}</button>}
+      </div>
+      {module.helpBlock && <aside className="settings-help-block">
+        <span className="settings-help-icon">?</span>
+        <div className="settings-help-copy"><strong>{module.helpBlock.title}</strong><p>{module.helpBlock.description}</p></div>
+        <button className="button button-secondary" onClick={() => onNotice('Support request noted. We’ll be in touch.')}>{module.helpBlock.actionLabel}</button>
+      </aside>}
+      <div className="module-toolbar">
+        <div className="module-tabs"><button className="module-tab active-tab">All records <span>{filteredRecords.length}</span></button><button className="module-tab">Recently viewed</button></div>
+        <div className="table-tools"><label className="table-search"><Search size={16} /><input value={search} onChange={(event) => onSearch(event.target.value)} placeholder={`Search ${module.title.toLowerCase()}...`} /></label><button className="button button-secondary" onClick={() => window.print()}><Download size={15} /> Export</button></div>
+      </div>
+      <div className="panel module-table-panel">
+        <div className="table-scroll"><table><thead><tr><th className="check-col"><input type="checkbox" aria-label="Select all records" /></th>{module.columns.map((column) => <th key={column}>{prettyLabel(column)}</th>)}<th /></tr></thead>
+          <tbody>{filteredRecords.map((record, index) => <tr key={record.id}>
+            <td className="check-col"><input type="checkbox" aria-label={`Select ${record.name || record.patient || record.id}`} /></td>
+            {module.columns.map((column) => <td key={column}>{column === 'status' ? <StatusBadge status={record[column]} /> : ['name', 'patient'].includes(column) ? <div className="person-cell"><PersonAvatar name={record[column]} index={index} /><strong>{record[column]}</strong></div> : column === 'notes' || column === 'detail' || column === 'address' ? <span className="truncate-cell">{displayValue(column, record[column])}</span> : column === 'pdfFileName' ? <span className="muted-cell">{record[column] ? 'Available' : 'Not submitted'}</span> : column === 'serialNumber' && module.resource === 'appointments' ? <span className="appointment-ticket">{formatAppointmentTicket(record)}</span> : <span className={['email', 'phone', 'lastVisit', 'lastActive', 'date', 'dateFrom', 'dateTo', 'time', 'issued', 'updated', 'refill'].includes(column) ? 'muted-cell' : ''}>{displayValue(column, record[column])}</span>}</td>)}
+            <td>{module.resource === 'reportRequests'
+              ? <ReportRequestActions record={record} role={module.currentRole} onAction={updateReportRequest} onOpenPdf={openReportPdf} />
+              : !module.readOnly && <button className="row-more" aria-label={`Edit ${record.name || record.patient || module.singular}`} title="Edit record" onClick={() => { setEditingRecord(record); setModalOpen(true) }}><Pencil size={15} /></button>}</td>
+          </tr>)}</tbody>
+        </table>
+        {!loading && filteredRecords.length === 0 && <div className="empty-state">{query ? 'No records match your search.' : 'No records yet. Add one to get started.'}</div>}
+        {loading && <div className="empty-state">Loading {module.title.toLowerCase()}...</div>}
+        </div>
+        <div className="table-footer"><span>Showing <strong>{filteredRecords.length}</strong> records</span><div className="pagination"><button aria-label="Previous page"><ChevronLeft size={15} /></button><button className="page-number">1</button><button aria-label="Next page"><ChevronRight size={15} /></button></div></div>
+      </div>
+      {modalOpen && <AddRecordModal key={editingRecord?.id || 'new'} module={module} record={editingRecord} onClose={() => { setModalOpen(false); setEditingRecord(null) }} onSubmit={saveRecord} onError={onError} />}
+    </section>
+  )
+}
+
+function PersonAvatar({ name = '?', index = 0 }) {
+  const colors = ['avatar-green', 'avatar-peach', 'avatar-lilac', 'avatar-blue', 'avatar-pink']
+  const initials = name.split(' ').filter(Boolean).slice(0, 2).map((part) => part.startsWith('Dr.') ? '' : part[0]).join('').toUpperCase() || 'DR'
+  return <span className={`avatar person-avatar ${colors[index % colors.length]}`}>{initials}</span>
+}
+
+function AddRecordModal({ module, record, onClose, onSubmit, onError }) {
+  const [options, setOptions] = useState({})
+  const [doctors, setDoctors] = useState([])
+  const [selectedDoctorId, setSelectedDoctorId] = useState(record?.doctorId ?? '')
+  const [selectedSchedule, setSelectedSchedule] = useState(() => parseSchedule(record?.schedule))
+  const [selectedAppointmentDate, setSelectedAppointmentDate] = useState(() => record?.date ?? getAppointmentDateLimits().min)
+  const [selectedAppointmentTime, setSelectedAppointmentTime] = useState(record?.time ?? '')
+  const [currentTime, setCurrentTime] = useState(() => new Date())
+
+  useEffect(() => {
+    const onKeyDown = (event) => { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      ...Object.entries(module.selects || {}).map(async ([field, type]) => {
+      const resource = type === 'statuses' ? `?resource=${module.resource}` : ''
+      const values = await get(`/options/${type}${resource}`)
+      const existingValue = record?.[field]
+      const displayField = field.replace(/Id$/, '')
+      const existingLabel = record?.[displayField]
+      if (existingValue && !values.some((option) => String(option.id) === String(existingValue))) {
+        values.push({ id: existingValue, name: existingLabel || String(existingValue) })
+      }
+      return [field, values]
+      }),
+      ...(module.resource === 'appointments' && module.selects?.doctorId ? [get('/doctors')] : []),
+    ])
+      .then((results) => {
+        if (!active) return
+        const optionEntries = results.slice(0, Object.keys(module.selects || {}).length)
+        setOptions(Object.fromEntries(optionEntries))
+        if (module.resource === 'appointments' && module.selects?.doctorId) setDoctors(results[results.length - 1])
+      })
+      .catch(() => { if (active) { setOptions({}); onError() } })
+    return () => { active = false }
+  }, [module, onError, record])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(new Date()), 30000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const availableAppointmentSlots = useMemo(() => {
+    const doctorSchedule = doctors.find((doctor) => String(doctor.id) === String(selectedDoctorId))?.schedule
+    const slots = module.resource === 'appointments'
+      ? slotsForDate(doctorSchedule, selectedAppointmentDate, currentTime)
+      : []
+    if (record?.time && !slots.some((slot) => slot.value === record.time)) {
+      slots.push({ value: record.time, label: formatAppointmentSlot(record.time) })
+    }
+    return slots
+  }, [doctors, selectedDoctorId, selectedAppointmentDate, currentTime, module.resource, record])
+
+  useEffect(() => {
+    if (selectedAppointmentTime && !availableAppointmentSlots.some((slot) => slot.value === selectedAppointmentTime)) {
+      setSelectedAppointmentTime('')
+    }
+  }, [availableAppointmentSlots, selectedAppointmentTime])
+
+  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <form className="modal" onSubmit={onSubmit}>
+      <div className="modal-heading"><div><span className="eyebrow">{record ? 'EDIT RECORD' : 'NEW RECORD'}</span><h2>{record ? `Edit ${module.singular}` : `Add ${module.singular}`}</h2></div><button className="icon-button" type="button" onClick={onClose} aria-label="Close dialog"><X size={19} /></button></div>
+      <div className="modal-fields">
+        {module.fields.map((field) => <FormField
+          key={field}
+          field={field}
+          module={module}
+          record={record}
+          options={options}
+          selectedDoctorId={selectedDoctorId}
+          availableSlots={availableAppointmentSlots}
+          selectedSchedule={selectedSchedule}
+          selectedAppointmentDate={selectedAppointmentDate}
+          selectedAppointmentTime={selectedAppointmentTime}
+          onDoctorChange={setSelectedDoctorId}
+          onScheduleChange={setSelectedSchedule}
+          onAppointmentDateChange={(date) => { setSelectedAppointmentDate(date); setSelectedAppointmentTime('') }}
+          onAppointmentTimeChange={setSelectedAppointmentTime}
+        />)}
+      </div>
+      <div className="modal-footer"><button className="button button-secondary" type="button" onClick={onClose}>Cancel</button><button className="button button-primary" type="submit"><FilePlus2 size={16} /> {record ? 'Update' : 'Save'} {module.singular}</button></div>
+    </form>
+  </div>
+}
+
+function inputType(field) {
+  if (field === 'password') return 'password'
+  if (field === 'email') return 'email'
+  if (field === 'phone') return 'tel'
+  if (['date', 'issued', 'dateFrom', 'dateTo'].includes(field)) return 'date'
+  if (field === 'age' || field === 'amount') return 'number'
+  if (field === 'time') return 'time'
+  return 'text'
+}
+
+function getAppointmentDateLimits(now = new Date()) {
+  const today = now
+  const tomorrow = new Date(today)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const toDateInputValue = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  return { min: toDateInputValue(today), max: toDateInputValue(tomorrow) }
+}
+
+function isRequired(module, record, field) {
+  if (record && module.optionalFields?.includes(field)) return false
+  if (!record && module.requiredOnCreate?.includes(field)) return true
+  return !module.optionalFields?.includes(field)
+}
+
+function FormField({ field, module, record, options, selectedDoctorId, availableSlots, selectedSchedule, selectedAppointmentDate, selectedAppointmentTime, onDoctorChange, onScheduleChange, onAppointmentDateChange, onAppointmentTimeChange }) {
+  const wide = ['notes', 'message', 'detail', 'address', 'schedule'].includes(field)
+  const required = isRequired(module, record, field)
+  const label = fieldLabels[field] || prettyLabel(field)
+  const appointmentDateLimits = field === 'date' && module.resource === 'appointments' && !record
+    ? getAppointmentDateLimits()
+    : {}
+
+  let control
+  if (field === 'schedule' && module.resource === 'doctors') {
+    control = <div className="doctor-slot-picker">
+      <div className="doctor-slot-grid">
+        {appointmentSlots.map((slot, index) => <label className="doctor-slot-option" key={slot.value}>
+          <input
+            type="checkbox"
+            value={slot.value}
+            checked={selectedSchedule.includes(slot.value)}
+            required={selectedSchedule.length === 0 && index === 0}
+            onChange={(event) => onScheduleChange((current) => event.target.checked
+              ? [...current, slot.value]
+              : current.filter((value) => value !== slot.value))}
+          />
+          <span>{slot.label}</span>
+        </label>)}
+      </div>
+      <input type="hidden" name="schedule" value={selectedSchedule.join(',')} />
+    </div>
+  } else if (field === 'date' && module.resource === 'appointments') {
+    control = <input
+      name={field}
+      required={required}
+      type="date"
+      value={selectedAppointmentDate}
+      min={appointmentDateLimits.min}
+      max={appointmentDateLimits.max}
+      onChange={(event) => onAppointmentDateChange(event.target.value)}
+    />
+  } else if (field === 'time' && module.resource === 'appointments') {
+    control = <select name={field} required={required} value={selectedAppointmentTime} onChange={(event) => onAppointmentTimeChange(event.target.value)} disabled={!selectedDoctorId || availableSlots.length === 0}>
+      <option value="">{selectedDoctorId ? 'Select available time slot' : 'Select a doctor first'}</option>
+      {availableSlots.map((slot) => <option key={slot.value} value={slot.value}>{slot.label}</option>)}
+    </select>
+  } else if (module.selects?.[field]) {
+    control = (
+      <select key={`${field}-${options[field]?.length || 0}`} name={field} required defaultValue={record?.[field] ?? ''} onChange={field === 'doctorId' && module.resource === 'appointments' ? (event) => { onDoctorChange(event.target.value); onAppointmentTimeChange('') } : undefined}>
+        <option value="">Select {label.toLowerCase()}</option>
+        {(options[field] || []).map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+      </select>
+    )
+  } else if (module.staticOptions?.[field]) {
+    control = (
+      <select name={field} required={required} defaultValue={record?.[field] ?? ''}>
+        <option value="">Select {label.toLowerCase()}</option>
+        {module.staticOptions[field].map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    )
+  } else if (wide) {
+    control = <textarea name={field} rows="3" required={required} defaultValue={record?.[field] ?? ''} placeholder={`Enter ${label.toLowerCase()}`} />
+  } else {
+    control = (
+      <input
+        name={field}
+        required={required}
+        defaultValue={field === 'password' ? '' : record?.[field] ?? ''}
+        autoComplete={field === 'password' ? 'new-password' : undefined}
+        inputMode={field === 'phone' ? 'tel' : undefined}
+        minLength={field === 'password' ? 8 : undefined}
+        placeholder={field === 'password' && record ? 'Leave blank to keep current password' : field === 'time' ? '09:30 AM' : `Enter ${label.toLowerCase()}`}
+        type={inputType(field)}
+        step={field === 'amount' ? '0.01' : undefined}
+        min={appointmentDateLimits.min}
+        max={appointmentDateLimits.max}
+      />
+    )
+  }
+
+  if (field === 'schedule' && module.resource === 'doctors') {
+    return <div className="field-wide doctor-schedule-field"><span>{label}</span>{control}</div>
+  }
+  return <label className={wide ? 'field-wide' : ''}><span>{label}</span>{control}</label>
+}
+
+function ReportRequestActions({ record, role, onAction, onOpenPdf }) {
+  const isPatient = role === 'Patient'
+  const canProcess = role === 'Administrator'
+    || (record.reportType === 'Billing' ? role === 'Billing manager' : role === 'Receptionist')
+  const inputId = `report-pdf-${record.id}`
+  return <div className="report-actions">
+    {isPatient && record.pdfFileName && <button className="button button-secondary compact-action" onClick={() => onOpenPdf(record)}>View PDF</button>}
+    {!isPatient && canProcess && record.status === 'Requested' && <button className="button button-secondary compact-action" onClick={() => onAction(record, 'approve')}>Approve</button>}
+    {!isPatient && canProcess && ['Approved', 'In progress'].includes(record.status) && <>
+      <input className="visually-hidden" id={inputId} type="file" accept="application/pdf,.pdf" onChange={(event) => { const file = event.target.files?.[0]; if (file) onAction(record, 'upload', file); event.target.value = '' }} />
+      <button className="button button-secondary compact-action" onClick={() => document.getElementById(inputId)?.click()}>Submit PDF</button>
+    </>}
+    {record.status !== 'Closed' && <button className="button button-secondary compact-action" onClick={() => onAction(record, 'close')}>Close</button>}
+  </div>
+}
