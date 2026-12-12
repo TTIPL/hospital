@@ -20,6 +20,12 @@ The Expo app in `mobile/` lets patients register and sign in with a unique mobil
 
 The defaults match a local XAMPP/MariaDB installation: host `127.0.0.1`, port `3306`, user `root`, and an empty password. The database is named `hospital_management`. To change these values, copy `.env.example` to `.env` and edit the settings before starting the API. Do not commit `.env` or use an empty root password outside a local development machine.
 
+For a hosted MySQL database that requires a custom CA certificate, set `DB_SSL_CA` to the certificate's PEM contents in the API service environment. Literal `\n` sequences are also accepted. The API verifies the server certificate when this setting is present; leave it unset for local databases that do not use TLS.
+
+## Deploy the web app on Render
+
+Create a Render Web Service from the repository root, leave Root Directory blank, set the Build Command to `npm install && npm run build`, and the Start Command to `npm run server`. The Express server serves the built Vite frontend from `dist` and the API under `/api` on the same origin. Add the database and authentication environment variables from `.env.example` in Render; the MySQL server must be hosted separately and reachable from Render.
+
 ## Staff login
 
 The seeded administrator signs in with mobile number `+14155550100` and the `ADMIN_PASSWORD` value (defaults to `Admin@123`). Change `ADMIN_PASSWORD` before first startup for a safer local credential. On an existing database, set `ADMIN_PHONE` in `.env` to the administrator's mobile number (with country code); startup assigns it only when that account has no mobile number yet. Existing linked patient/doctor account numbers are migrated automatically. Any other accounts without a mobile number must have one assigned in Users & access before they can sign in. Mobile numbers are normalized and unique across user accounts. Passwords are stored as salted scrypt hashes. Set a long random `AUTH_SECRET` before deployment; all data APIs require a signed bearer token.
