@@ -9,11 +9,13 @@ import { hashPassword } from '../services/authService.js'
 if (existsSync('.env')) process.loadEnvFile('.env')
 
 const databaseName = process.env.DB_NAME || 'hospital_management'
+const sslCa = process.env.DB_SSL_CA?.replace(/\\n/g, '\n').trim()
 const connectionOptions = {
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD ?? '',
+  ...(sslCa ? { ssl: { ca: sslCa, rejectUnauthorized: true } } : {}),
 }
 
 if (!/^[a-zA-Z0-9_]+$/.test(databaseName)) {
