@@ -5,7 +5,7 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --ink: #26332c;
-  --muted: #89918b;
+  --muted: #5d6b61;
   --line: #e9ece7;
   --canvas: #f6f7f4;
   --green: #32735b;
@@ -379,4 +379,39 @@ th:first-child, td:first-child { padding-left: 18px; }
   .sidebar, .topbar, .module-toolbar, .module-heading > .button, .table-footer, .login-screen { display: none !important; }
   .page-content { padding: 0; }
   .panel { border: 0; }
+}
+
+@media screen {
+  body { color: #26372e; font-size: 16px; font-weight: 500; }
+
+  :is(.app-shell, .login-screen, .auth-loading) :is(
+    p, span, small, label, button, input, textarea, select, th, td, a, li, code, strong, b
+  ) {
+    font-size: max(13px, .875em);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  :is(.app-shell, .login-screen, .auth-loading) :is(strong, b) { font-weight: 700; }
+
+  .brand-name span { font-size: inherit; }
+  .stat-main > strong { font-size: 23px; }
+  .today-count-copy > strong { font-size: 34px; }
+  .chart-summary > strong { font-size: 24px; }
+  .department-avatar, .person-avatar { font-size: 13px; }
+  .small-count, .nav-count, .module-tab > span, .pagination .page-number { font-size: 13px; }
+
+  :is(.app-shell, .login-screen, .auth-loading) :is(
+    .breadcrumb, .workspace-copy span, .nav-caption, .support-panel > span,
+    .profile-copy small, .welcome-row p, .module-heading p, .eyebrow,
+    .stat-label, .stat-detail, .loading-line, .today-count-copy > span,
+    .today-count-copy > small, .doctor-appointment-info span,
+    .dashboard-empty-state, .panel-heading p, .chart-legend,
+    .department-label span, th, .muted-cell, .date-cell span,
+    .table-footer, .empty-state, .settings-help-copy p, .module-tab,
+    .truncate-cell, .login-heading p, .login-form > label,
+    .registration-row label, .auth-switch, .login-footnote
+  ) {
+    color: #58665d;
+  }
 }
