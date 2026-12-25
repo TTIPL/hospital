@@ -210,6 +210,10 @@ function AddRecordModal({ module, record, onClose, onSubmit, onError }) {
     }
     return slots
   }, [doctors, selectedDoctorId, selectedAppointmentDate, currentTime, module.resource, record])
+  const selectedDoctor = doctors.find((doctor) => String(doctor.id) === String(selectedDoctorId))
+  const appointmentStatusId = record?.statusId
+    ?? options.statusId?.find((status) => status.name === 'Confirmed')?.id
+    ?? ''
 
   useEffect(() => {
     if (selectedAppointmentTime && !availableAppointmentSlots.some((slot) => slot.value === selectedAppointmentTime)) {
@@ -237,6 +241,10 @@ function AddRecordModal({ module, record, onClose, onSubmit, onError }) {
           onAppointmentDateChange={(date) => { setSelectedAppointmentDate(date); setSelectedAppointmentTime('') }}
           onAppointmentTimeChange={setSelectedAppointmentTime}
         />)}
+        {module.resource === 'appointments' && <>
+          <input type="hidden" name="departmentId" value={selectedDoctor?.departmentId ?? ''} />
+          <input type="hidden" name="statusId" value={appointmentStatusId} />
+        </>}
       </div>
       <div className="modal-footer"><button className="button button-secondary" type="button" onClick={onClose}>Cancel</button><button className="button button-primary" type="submit"><FilePlus2 size={16} /> {record ? 'Update' : 'Save'} {module.singular}</button></div>
     </form>

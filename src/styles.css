@@ -414,4 +414,10 @@ th:first-child, td:first-child { padding-left: 18px; }
   ) {
     color: #58665d;
   }
+
+  .modal-fields label > span, .modal-fields .doctor-schedule-field > span, .account-password-field {
+    color: #46554b;
+    font-size: 14px;
+    font-weight: 700;
+  }
 }

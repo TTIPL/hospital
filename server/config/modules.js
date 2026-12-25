@@ -30,7 +30,7 @@ export const modules = {
   doctors: {
     statusOptions: ['Available', 'In consultation', 'Off duty'],
     table: 'doctors', prefix: 'DR', fields: {
-      name: text('VARCHAR(160)', true), specialtyId: reference(lookupTables.specialties, 'specialty', 'specialties', { required: true }),
+      name: text('VARCHAR(160)', true), specialtyId: reference(lookupTables.specialties, 'specialty', 'specialties'),
       departmentId: reference(lookupTables.departments, 'department', 'departments', { required: true, sourceField: 'specialty' }),
       email: text('VARCHAR(190)'), phone: text('VARCHAR(50)'), schedule: text('VARCHAR(255)'),
       statusId: reference(lookupTables.statuses, 'status', 'statuses', { required: true }),

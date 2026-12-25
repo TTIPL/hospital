@@ -210,6 +210,13 @@ export async function connectDatabase() {
       }
     }
 
+    if (resource === 'doctors' && columnNames.has('specialty_id')) {
+      const specialtyColumn = existingColumns.find((column) => column.Field === 'specialty_id')
+      if (specialtyColumn?.Null === 'NO') {
+        await pool.query('ALTER TABLE `doctors` MODIFY COLUMN `specialty_id` BIGINT UNSIGNED NULL')
+      }
+    }
+
     if (resource === 'doctors') {
       const scheduleColumn = existingColumns.find((column) => column.Field === 'schedule')
       if (scheduleColumn && Number(scheduleColumn.Type.match(/\d+/)?.[0] || 0) < 255) {
