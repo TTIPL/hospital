@@ -211,6 +211,8 @@ th:first-child, td:first-child { padding-left: 18px; }
 .appointment-filter-control { min-width: 0; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #e6eae4; border-radius: 5px; background: #fff; color: #79867d; }
 .appointment-filter-control input, .appointment-filter-control select { width: 100%; min-width: 0; height: 100%; border: 0; outline: 0; color: #344138; background: transparent; font: inherit; }
 .appointment-filter-control input::placeholder { color: #7a877e; }
+.appointment-filter-clear { display: grid; flex: 0 0 auto; place-items: center; padding: 3px; border: 0; border-radius: 4px; background: transparent; color: #69776e; }
+.appointment-filter-clear:hover { background: #f0f3ef; color: #26372e; }
 .module-table-panel { margin-top: 15px; overflow: hidden; }
 .module-table-panel th { height: 39px; }.module-table-panel td { height: 55px; }
 .module-table-panel .person-cell { min-width: 130px; }
@@ -236,6 +238,20 @@ th:first-child, td:first-child { padding-left: 18px; }
 .modal-fields input, .modal-fields textarea, .modal-fields select { width: 100%; min-height: 36px; padding: 8px 9px; border: 1px solid #e5e9e3; border-radius: 5px; color: #344138; background: #fff; font-size: 11px; resize: vertical; }
 .modal-fields input::placeholder, .modal-fields textarea::placeholder { color: #abb2ac; }
 .modal-fields select:invalid { color: #abb2ac; }
+.appointment-patient-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.appointment-patient-field > label { color: #667269; font-size: 10px; font-weight: 600; }
+.appointment-patient-select { position: relative; min-width: 0; }
+.appointment-patient-trigger { width: 100%; min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 9px; border: 1px solid #e5e9e3; border-radius: 5px; color: #344138; background: #fff; font: inherit; font-size: 11px; text-align: left; }
+.appointment-patient-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appointment-patient-trigger[aria-expanded="true"] { border-color: #83aa90; box-shadow: 0 0 0 3px #76a5851b; }
+.appointment-patient-menu { position: absolute; inset: calc(100% + 4px) 0 auto; z-index: 5; overflow: hidden; border: 1px solid #e5e9e3; border-radius: 6px; background: #fff; box-shadow: 0 10px 28px #17231d20; }
+.modal-fields .appointment-patient-search { height: 37px; display: flex; align-items: center; flex-direction: row; gap: 7px; padding: 0 9px; border-bottom: 1px solid #edf0eb; color: #87928a; }
+.modal-fields .appointment-patient-search input { min-width: 0; min-height: 0; padding: 0; border: 0; outline: 0; font-size: 11px; }
+.appointment-patient-options { max-height: 210px; overflow-y: auto; padding: 3px; }
+.appointment-patient-option { width: 100%; min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px; border: 0; border-radius: 4px; color: #344138; background: #fff; font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
+.appointment-patient-option:hover, .appointment-patient-option[aria-selected="true"] { background: #f0f5f0; }
+.appointment-patient-option small { flex: 0 0 auto; color: #7a877e; font: inherit; font-size: 10px; }
+.appointment-patient-empty { margin: 0; padding: 12px 8px; color: #7a877e; font-size: 11px; text-align: center; }
 .doctor-slot-picker { padding: 10px; border: 1px solid #e5e9e3; border-radius: 5px; background: #fbfcfa; }
 .doctor-slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .modal-fields .doctor-slot-option { min-width: 0; display: flex; align-items: center; flex-direction: row; gap: 6px; color: #526057; font-size: 10px; }

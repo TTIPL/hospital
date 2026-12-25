@@ -10,3 +10,13 @@ export function normalizeMobileNumber(value) {
 
   return normalized.startsWith('+') ? normalized : `+${normalized}`
 }
+
+export function normalizePatientPhone(value) {
+  const phone = String(value ?? '')
+  if (!/^\d{10}$/.test(phone)) {
+    const error = new Error('Enter exactly 10 digits without a country code')
+    error.status = 400
+    throw error
+  }
+  return phone
+}

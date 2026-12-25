@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Download, FilePlus2, Pencil, Plus, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FilePlus2, Pencil, Plus, Search, X } from 'lucide-react'
 import StatusBadge from './StatusBadge.jsx'
 import { get } from '../services/apiClient.js'
 import { reportRequestsApi } from '../modules/reportRequests/api.js'
@@ -34,7 +34,10 @@ export default function RecordModulePage({ module, search, onSearch, onNotice, o
   const [editingRecord, setEditingRecord] = useState(null)
   const [appointmentPhoneFilter, setAppointmentPhoneFilter] = useState('')
   const [appointmentDoctorFilter, setAppointmentDoctorFilter] = useState('')
-  const [appointmentDateFilter, setAppointmentDateFilter] = useState('')
+  const [appointmentDateFilter, setAppointmentDateFilter] = useState(() => {
+    const today = new Date()
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  })
   const Icon = module.icon
   const query = search.trim().toLowerCase()
 
@@ -80,6 +83,10 @@ export default function RecordModulePage({ module, search, onSearch, onNotice, o
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     const payload = Object.fromEntries(formData.entries())
+    if (module.resource === 'appointments' && !payload.patientId) {
+      onNotice('Select a patient')
+      return
+    }
     try {
       const record = editingRecord
         ? await module.api.update(editingRecord.id, payload)
@@ -152,7 +159,7 @@ export default function RecordModulePage({ module, search, onSearch, onNotice, o
       {module.resource === 'appointments' && <div className="appointment-filter-bar">
         <label className="appointment-filter-control"><span className="visually-hidden">Search by patient phone number</span><Search size={16} /><input type="search" aria-label="Search by patient phone number" placeholder="Patient phone number" value={appointmentPhoneFilter} onChange={(event) => setAppointmentPhoneFilter(event.target.value)} /></label>
         <label className="appointment-filter-control"><span className="visually-hidden">Filter by doctor</span><select aria-label="Filter by doctor" value={appointmentDoctorFilter} onChange={(event) => setAppointmentDoctorFilter(event.target.value)}><option value="">All doctors</option>{appointmentDoctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</select></label>
-        <label className="appointment-filter-control"><span className="visually-hidden">Filter by date</span><CalendarDays size={16} /><input type="date" aria-label="Filter by date" value={appointmentDateFilter} onChange={(event) => setAppointmentDateFilter(event.target.value)} /></label>
+        <label className="appointment-filter-control"><span className="visually-hidden">Filter by date</span><CalendarDays size={16} /><input type="date" aria-label="Filter by date" value={appointmentDateFilter} onChange={(event) => setAppointmentDateFilter(event.target.value)} />{appointmentDateFilter && <button className="appointment-filter-clear" type="button" aria-label="Clear date filter" title="Clear date filter" onClick={() => setAppointmentDateFilter('')}><X size={15} /></button>}</label>
       </div>}
       <div className="panel module-table-panel">
         <div className="table-scroll"><table><thead><tr><th className="check-col"><input type="checkbox" aria-label="Select all records" /></th>{module.columns.map((column) => <th key={column}>{module.resource === 'appointments' && column === 'patient' ? 'Patient name' : module.resource === 'appointments' && column === 'doctor' ? 'Doctor name' : prettyLabel(column)}</th>)}<th /></tr></thead>
@@ -183,6 +190,7 @@ function PersonAvatar({ name = '?', index = 0 }) {
 function AddRecordModal({ module, record, onClose, onSubmit, onError }) {
   const [options, setOptions] = useState({})
   const [doctors, setDoctors] = useState([])
+  const [selectedPatientId, setSelectedPatientId] = useState(record?.patientId ?? '')
   const [selectedDoctorId, setSelectedDoctorId] = useState(record?.doctorId ?? '')
   const [selectedSchedule, setSelectedSchedule] = useState(() => parseSchedule(record?.schedule))
   const [selectedAppointmentDate, setSelectedAppointmentDate] = useState(() => record?.date ?? getAppointmentDateLimits().min)
@@ -257,11 +265,13 @@ function AddRecordModal({ module, record, onClose, onSubmit, onError }) {
           module={module}
           record={record}
           options={options}
+          selectedPatientId={selectedPatientId}
           selectedDoctorId={selectedDoctorId}
           availableSlots={availableAppointmentSlots}
           selectedSchedule={selectedSchedule}
           selectedAppointmentDate={selectedAppointmentDate}
           selectedAppointmentTime={selectedAppointmentTime}
+          onPatientChange={setSelectedPatientId}
           onDoctorChange={setSelectedDoctorId}
           onScheduleChange={setSelectedSchedule}
           onAppointmentDateChange={(date) => { setSelectedAppointmentDate(date); setSelectedAppointmentTime('') }}
@@ -301,7 +311,7 @@ function isRequired(module, record, field) {
   return !module.optionalFields?.includes(field)
 }
 
-function FormField({ field, module, record, options, selectedDoctorId, availableSlots, selectedSchedule, selectedAppointmentDate, selectedAppointmentTime, onDoctorChange, onScheduleChange, onAppointmentDateChange, onAppointmentTimeChange }) {
+function FormField({ field, module, record, options, selectedPatientId, selectedDoctorId, availableSlots, selectedSchedule, selectedAppointmentDate, selectedAppointmentTime, onPatientChange, onDoctorChange, onScheduleChange, onAppointmentDateChange, onAppointmentTimeChange }) {
   const wide = ['notes', 'message', 'detail', 'address', 'schedule'].includes(field)
   const required = isRequired(module, record, field)
   const label = fieldLabels[field] || prettyLabel(field)
@@ -343,6 +353,13 @@ function FormField({ field, module, record, options, selectedDoctorId, available
       <option value="">{selectedDoctorId ? 'Select available time slot' : 'Select a doctor first'}</option>
       {availableSlots.map((slot) => <option key={slot.value} value={slot.value}>{slot.label}</option>)}
     </select>
+  } else if (field === 'patientId' && module.resource === 'appointments') {
+    control = <PatientSearchSelect
+      options={options[field] || []}
+      value={selectedPatientId}
+      onChange={onPatientChange}
+      required={required}
+    />
   } else if (module.selects?.[field]) {
     control = (
       <select key={`${field}-${options[field]?.length || 0}`} name={field} required defaultValue={record?.[field] ?? ''} onChange={field === 'doctorId' && module.resource === 'appointments' ? (event) => { onDoctorChange(event.target.value); onAppointmentTimeChange('') } : undefined}>
@@ -360,14 +377,20 @@ function FormField({ field, module, record, options, selectedDoctorId, available
   } else if (wide) {
     control = <textarea name={field} rows="3" required={required} defaultValue={record?.[field] ?? ''} placeholder={`Enter ${label.toLowerCase()}`} />
   } else {
+    const isPatientPhone = field === 'phone' && module.resource === 'patients'
+    const defaultValue = isPatientPhone
+      ? String(record?.phone ?? '').replace(/\D/g, '').slice(-10)
+      : field === 'password' ? '' : record?.[field] ?? ''
     control = (
       <input
         name={field}
         required={required}
-        defaultValue={field === 'password' ? '' : record?.[field] ?? ''}
+        defaultValue={defaultValue}
         autoComplete={field === 'password' ? 'new-password' : undefined}
-        inputMode={field === 'phone' ? 'tel' : undefined}
-        minLength={field === 'password' ? 8 : undefined}
+        inputMode={isPatientPhone ? 'numeric' : field === 'phone' ? 'tel' : undefined}
+        pattern={isPatientPhone ? '[0-9]{10}' : undefined}
+        minLength={isPatientPhone ? 10 : field === 'password' ? 8 : undefined}
+        title={isPatientPhone ? 'Enter exactly 10 digits without a country code' : undefined}
         placeholder={field === 'password' && record ? 'Leave blank to keep current password' : field === 'time' ? '09:30 AM' : `Enter ${label.toLowerCase()}`}
         type={inputType(field)}
         step={field === 'amount' ? '0.01' : undefined}
@@ -380,7 +403,79 @@ function FormField({ field, module, record, options, selectedDoctorId, available
   if (field === 'schedule' && module.resource === 'doctors') {
     return <div className="field-wide doctor-schedule-field"><span>{label}</span>{control}</div>
   }
+  if (field === 'patientId' && module.resource === 'appointments') {
+    return <div className="appointment-patient-field"><label htmlFor="appointment-patient-select">{label}</label>{control}</div>
+  }
   return <label className={wide ? 'field-wide' : ''}><span>{label}</span>{control}</label>
+}
+
+function PatientSearchSelect({ options, value, onChange, required }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const rootRef = useRef(null)
+  const selectedPatient = options.find((option) => String(option.id) === String(value))
+  const normalizedQuery = query.trim().toLowerCase()
+  const queryDigits = query.replace(/\D/g, '')
+  const filteredOptions = options.filter((option) => {
+    const name = String(option.name || '')
+    const phone = String(option.phone || '')
+    return `${name} ${phone}`.toLowerCase().includes(normalizedQuery)
+      || (queryDigits && phone.replace(/\D/g, '').includes(queryDigits))
+  })
+
+  useEffect(() => {
+    if (!open) return undefined
+    const closeOnOutsideClick = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    return () => document.removeEventListener('mousedown', closeOnOutsideClick)
+  }, [open])
+
+  return <div className="appointment-patient-select" ref={rootRef}>
+    <input type="hidden" name="patientId" value={value} />
+    <button
+      id="appointment-patient-select"
+      className="appointment-patient-trigger"
+      type="button"
+      aria-haspopup="listbox"
+      aria-expanded={open}
+      aria-required={required}
+      aria-label={selectedPatient ? `Patient: ${selectedPatient.name}${selectedPatient.phone ? ` (${selectedPatient.phone})` : ''}` : 'Select patient'}
+      onClick={() => { setOpen((current) => !current); setQuery('') }}
+    >
+      <span>{selectedPatient ? `${selectedPatient.name}${selectedPatient.phone ? ` (${selectedPatient.phone})` : ''}` : 'Select patient'}</span>
+      <ChevronDown size={16} />
+    </button>
+    {open && <div className="appointment-patient-menu">
+      <label className="appointment-patient-search">
+        <Search size={15} />
+        <input
+          autoFocus
+          type="search"
+          aria-label="Search patients by name or phone number"
+          placeholder="Search name or phone number"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false) }}
+        />
+      </label>
+      <div className="appointment-patient-options" role="listbox" aria-label="Patients">
+        {filteredOptions.map((option) => <button
+          key={option.id}
+          type="button"
+          role="option"
+          aria-selected={String(option.id) === String(value)}
+          className="appointment-patient-option"
+          onClick={() => { onChange(option.id); setOpen(false); setQuery('') }}
+        >
+          <span>{option.name}</span>
+          {option.phone && <small>{option.phone}</small>}
+        </button>)}
+        {filteredOptions.length === 0 && <p className="appointment-patient-empty">No patients found</p>}
+      </div>
+    </div>}
+  </div>
 }
 
 function ReportRequestActions({ record, role, onAction, onOpenPdf }) {

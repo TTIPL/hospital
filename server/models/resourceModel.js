@@ -1,7 +1,7 @@
 import { pool } from '../config/database.js'
 import { columnName, lookupTables, modules } from '../config/modules.js'
 import { fromDatabaseRow, toDatabaseRecord } from '../utils/recordFields.js'
-import { normalizeMobileNumber } from '../utils/mobileNumber.js'
+import { normalizeMobileNumber, normalizePatientPhone } from '../utils/mobileNumber.js'
 
 function getModule(resource) {
   const config = modules[resource]
@@ -61,6 +61,16 @@ async function validateUserMobileNumber(value, excludeId = null) {
   const params = excludeId ? [phone, excludeId] : [phone]
   const [[existingUser]] = await pool.execute(query, params)
   if (existingUser) throw conflict('This mobile number is already in use')
+  return phone
+}
+
+async function validateUniquePatientPhone(value, excludeId = null) {
+  const phone = normalizePatientPhone(value)
+  const [patients] = await pool.query('SELECT id, phone FROM `patients` WHERE phone IS NOT NULL')
+  const duplicate = patients.some((patient) =>
+    Number(patient.id) !== Number(excludeId)
+    && String(patient.phone).replace(/\D/g, '').slice(-10) === phone)
+  if (duplicate) throw conflict('A patient with this mobile number already exists')
   return phone
 }
 
@@ -234,6 +244,7 @@ export const resourceModel = {
     const config = getModule(resource)
     const columns = Object.entries(config.fields).map(([field, definition]) => columnName(field, definition))
     const values = toDatabaseRecord(resource, record)
+    if (resource === 'patients') values.phone = await validateUniquePatientPhone(record.phone)
     if (resource === 'users') values.phone = await validateUserMobileNumber(record.phone)
     const columnList = columns.map((column) => `\`${column}\``).join(', ')
     const placeholders = columns.map(() => '?').join(', ')
@@ -259,6 +270,9 @@ export const resourceModel = {
     if (!existing) return null
     const { id: _id, ...changes } = record
     const values = toDatabaseRecord(resource, { ...existing, ...changes })
+    if (resource === 'patients' && Object.hasOwn(changes, 'phone')) {
+      values.phone = await validateUniquePatientPhone(changes.phone, numericId)
+    }
     if (resource === 'users') values.phone = await validateUserMobileNumber(values.phone, numericId)
     const columns = Object.keys(values)
     const assignments = columns.map((column) => `\`${column}\` = ?`).join(', ')
@@ -298,7 +312,15 @@ export const resourceModel = {
   async findOptions(type, resource) {
     if (modules[type]) {
       const { table, prefix } = modules[type]
-      const [rows] = await pool.query(`SELECT id, name FROM \`${table}\` ORDER BY name`)
+      const patientOptions = type === 'patients'
+      const [rows] = await pool.query(`SELECT id, name${patientOptions ? ', phone' : ''} FROM \`${table}\` ORDER BY name`)
+      if (patientOptions) {
+        return rows.map((row) => ({
+          id: `${prefix}-${String(row.id).padStart(4, '0')}`,
+          name: row.name,
+          phone: row.phone,
+        }))
+      }
       return rows.map((row) => ({ id: `${prefix}-${String(row.id).padStart(4, '0')}`, name: row.name }))
     }
 
