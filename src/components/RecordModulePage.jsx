@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Download, FilePlus2, Pencil, Plus, Search, X } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Download, FilePlus2, Pencil, Plus, Search, X } from 'lucide-react'
 import StatusBadge from './StatusBadge.jsx'
 import { get } from '../services/apiClient.js'
 import { reportRequestsApi } from '../modules/reportRequests/api.js'
@@ -7,11 +7,11 @@ import { appointmentSlots, formatAppointmentSlot, formatAppointmentTicket, forma
 
 const fieldLabels = {
   name: 'Full name', email: 'Email address', phone: 'Mobile number', age: 'Age', gender: 'Gender', address: 'Address',
-  patient: 'Patient', patientId: 'Patient', doctor: 'Doctor', doctorId: 'Doctor', department: 'Department', departmentId: 'Department', date: 'Date', time: 'Time',
+  patient: 'Patient', patientId: 'Patient', patientPhone: 'Patient phone number', doctor: 'Doctor', doctorId: 'Doctor', department: 'Department', departmentId: 'Department', date: 'Date', time: 'Time',
   genderId: 'Gender', statusId: 'Status', specialtyId: 'Specialty', roleId: 'Role', categoryId: 'Category', formatId: 'Format',
   specialty: 'Specialty', schedule: 'Schedule', notes: 'Notes', medication: 'Medication',
   issued: 'Issued on', refill: 'Refill', service: 'Service', amount: 'Amount', category: 'Category',
-  format: 'Format', role: 'Role', detail: 'Details', password: 'New password', reportType: 'Report type', dateFrom: 'From date', dateTo: 'To date', patientAge: 'Patient age', patientPhone: 'Patient mobile', assignedRole: 'Assigned team', pdfFileName: 'PDF', subject: 'Subject', message: 'Message', response: 'Response', created: 'Created', serialNumber: 'Serial no.',
+  format: 'Format', role: 'Role', detail: 'Details', password: 'New password', reportType: 'Report type', dateFrom: 'From date', dateTo: 'To date', patientAge: 'Patient age', assignedRole: 'Assigned team', pdfFileName: 'PDF', subject: 'Subject', message: 'Message', response: 'Response', created: 'Created', serialNumber: 'Serial no.',
 }
 
 const prettyLabel = (key) => ({ lastVisit: 'Last visit', lastActive: 'Last active', updated: 'Last updated', serialNumber: 'Slot ticket' }[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()))
@@ -32,6 +32,9 @@ export default function RecordModulePage({ module, search, onSearch, onNotice, o
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingRecord, setEditingRecord] = useState(null)
+  const [appointmentPhoneFilter, setAppointmentPhoneFilter] = useState('')
+  const [appointmentDoctorFilter, setAppointmentDoctorFilter] = useState('')
+  const [appointmentDateFilter, setAppointmentDateFilter] = useState('')
   const Icon = module.icon
   const query = search.trim().toLowerCase()
 
@@ -52,8 +55,26 @@ export default function RecordModulePage({ module, search, onSearch, onNotice, o
     }
   }, [createRequest, onCreateHandled])
 
-  const filteredRecords = useMemo(() => records.filter((record) =>
-    Object.values(record).some((value) => String(value).toLowerCase().includes(query))), [records, query])
+  const appointmentDoctors = useMemo(() => {
+    if (module.resource !== 'appointments') return []
+    const doctors = new Map()
+    for (const record of records) {
+      if (record.doctorId && record.doctor) doctors.set(String(record.doctorId), record.doctor)
+    }
+    return [...doctors].map(([id, name]) => ({ id, name })).sort((left, right) => left.name.localeCompare(right.name))
+  }, [module.resource, records])
+
+  const filteredRecords = useMemo(() => records.filter((record) => {
+    const matchesSearch = !query || Object.values(record).some((value) => String(value).toLowerCase().includes(query))
+    if (!matchesSearch) return false
+    if (module.resource !== 'appointments') return true
+
+    const phoneQuery = appointmentPhoneFilter.replace(/\D/g, '')
+    const recordPhone = String(record.patientPhone || '').replace(/\D/g, '')
+    return (!phoneQuery || recordPhone.includes(phoneQuery))
+      && (!appointmentDoctorFilter || String(record.doctorId) === appointmentDoctorFilter)
+      && (!appointmentDateFilter || String(record.date).slice(0, 10) === appointmentDateFilter)
+  }), [records, query, module.resource, appointmentPhoneFilter, appointmentDoctorFilter, appointmentDateFilter])
 
   const saveRecord = async (event) => {
     event.preventDefault()
@@ -128,11 +149,16 @@ export default function RecordModulePage({ module, search, onSearch, onNotice, o
         <div className="module-tabs"><button className="module-tab active-tab">All records <span>{filteredRecords.length}</span></button><button className="module-tab">Recently viewed</button></div>
         <div className="table-tools"><label className="table-search"><Search size={16} /><input value={search} onChange={(event) => onSearch(event.target.value)} placeholder={`Search ${module.title.toLowerCase()}...`} /></label><button className="button button-secondary" onClick={() => window.print()}><Download size={15} /> Export</button></div>
       </div>
+      {module.resource === 'appointments' && <div className="appointment-filter-bar">
+        <label className="appointment-filter-control"><span className="visually-hidden">Search by patient phone number</span><Search size={16} /><input type="search" aria-label="Search by patient phone number" placeholder="Patient phone number" value={appointmentPhoneFilter} onChange={(event) => setAppointmentPhoneFilter(event.target.value)} /></label>
+        <label className="appointment-filter-control"><span className="visually-hidden">Filter by doctor</span><select aria-label="Filter by doctor" value={appointmentDoctorFilter} onChange={(event) => setAppointmentDoctorFilter(event.target.value)}><option value="">All doctors</option>{appointmentDoctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</select></label>
+        <label className="appointment-filter-control"><span className="visually-hidden">Filter by date</span><CalendarDays size={16} /><input type="date" aria-label="Filter by date" value={appointmentDateFilter} onChange={(event) => setAppointmentDateFilter(event.target.value)} /></label>
+      </div>}
       <div className="panel module-table-panel">
-        <div className="table-scroll"><table><thead><tr><th className="check-col"><input type="checkbox" aria-label="Select all records" /></th>{module.columns.map((column) => <th key={column}>{prettyLabel(column)}</th>)}<th /></tr></thead>
+        <div className="table-scroll"><table><thead><tr><th className="check-col"><input type="checkbox" aria-label="Select all records" /></th>{module.columns.map((column) => <th key={column}>{module.resource === 'appointments' && column === 'patient' ? 'Patient name' : module.resource === 'appointments' && column === 'doctor' ? 'Doctor name' : prettyLabel(column)}</th>)}<th /></tr></thead>
           <tbody>{filteredRecords.map((record, index) => <tr key={record.id}>
             <td className="check-col"><input type="checkbox" aria-label={`Select ${record.name || record.patient || record.id}`} /></td>
-            {module.columns.map((column) => <td key={column}>{column === 'status' ? <StatusBadge status={record[column]} /> : ['name', 'patient'].includes(column) ? <div className="person-cell"><PersonAvatar name={record[column]} index={index} /><strong>{record[column]}</strong></div> : column === 'notes' || column === 'detail' || column === 'address' ? <span className="truncate-cell">{displayValue(column, record[column])}</span> : column === 'pdfFileName' ? <span className="muted-cell">{record[column] ? 'Available' : 'Not submitted'}</span> : column === 'serialNumber' && module.resource === 'appointments' ? <span className="appointment-ticket">{formatAppointmentTicket(record)}</span> : <span className={['email', 'phone', 'lastVisit', 'lastActive', 'date', 'dateFrom', 'dateTo', 'time', 'issued', 'updated', 'refill'].includes(column) ? 'muted-cell' : ''}>{displayValue(column, record[column])}</span>}</td>)}
+            {module.columns.map((column) => <td key={column}>{column === 'status' ? <StatusBadge status={record[column]} /> : ['name', 'patient'].includes(column) ? <div className="person-cell"><PersonAvatar name={record[column]} index={index} /><strong>{record[column]}</strong></div> : column === 'notes' || column === 'detail' || column === 'address' ? <span className="truncate-cell">{displayValue(column, record[column])}</span> : column === 'pdfFileName' ? <span className="muted-cell">{record[column] ? 'Available' : 'Not submitted'}</span> : column === 'serialNumber' && module.resource === 'appointments' ? <span className="appointment-ticket">{formatAppointmentTicket(record)}</span> : <span className={['email', 'phone', 'patientPhone', 'lastVisit', 'lastActive', 'date', 'dateFrom', 'dateTo', 'time', 'issued', 'updated', 'refill'].includes(column) ? 'muted-cell' : ''}>{displayValue(column, record[column])}</span>}</td>)}
             <td>{module.resource === 'reportRequests'
               ? <ReportRequestActions record={record} role={module.currentRole} onAction={updateReportRequest} onOpenPdf={openReportPdf} />
               : !module.readOnly && <button className="row-more" aria-label={`Edit ${record.name || record.patient || module.singular}`} title="Edit record" onClick={() => { setEditingRecord(record); setModalOpen(true) }}><Pencil size={15} /></button>}</td>

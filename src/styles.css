@@ -207,6 +207,10 @@ th:first-child, td:first-child { padding-left: 18px; }
 .table-search { width: 205px; height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 9px; border: 1px solid #e6eae4; border-radius: 5px; background: #fff; color: #97a098; }
 .table-search input { font-size: 10px; }
 .table-tools .button { height: 32px; font-size: 10px; }
+.appointment-filter-bar { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(190px, .8fr) minmax(170px, .65fr); gap: 10px; margin-top: 12px; }
+.appointment-filter-control { min-width: 0; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #e6eae4; border-radius: 5px; background: #fff; color: #79867d; }
+.appointment-filter-control input, .appointment-filter-control select { width: 100%; min-width: 0; height: 100%; border: 0; outline: 0; color: #344138; background: transparent; font: inherit; }
+.appointment-filter-control input::placeholder { color: #7a877e; }
 .module-table-panel { margin-top: 15px; overflow: hidden; }
 .module-table-panel th { height: 39px; }.module-table-panel td { height: 55px; }
 .module-table-panel .person-cell { min-width: 130px; }
@@ -354,6 +358,7 @@ th:first-child, td:first-child { padding-left: 18px; }
   .table-tools { width: 100%; }
   .table-search { width: auto; flex: 1; }
   .module-table-panel { margin-top: 10px; }
+  .appointment-filter-bar { grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
   .modal { padding: 16px; }
   .modal-fields { gap: 11px 8px; }
 }

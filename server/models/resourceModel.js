@@ -28,6 +28,9 @@ function selectClause(resource) {
     const alias = `related_${field}`
     joins.push(`LEFT JOIN \`${definition.relation.table}\` AS \`${alias}\` ON record.\`${column}\` = \`${alias}\`.id`)
     selections.push(`\`${alias}\`.\`${definition.relation.labelColumn || 'name'}\` AS \`${definition.relation.displayField}\``)
+    if (resource === 'appointments' && field === 'patientId') {
+      selections.push(`\`${alias}\`.phone AS patientPhone`)
+    }
   }
 
   if (resource === 'reportRequests') {
@@ -207,6 +210,7 @@ export const resourceModel = {
       : await pool.query(`SELECT ${query.selections} FROM \`${table}\` AS record ${query.joins} ORDER BY record.id DESC`)
     return rows.map((row) => {
       const record = fromDatabaseRow(resource, row)
+      if (resource === 'appointments') record.patientPhone = row.patientPhone ?? null
       if (resource === 'reportRequests' && !patientId) {
         record.patientAge = row.patientAge
         record.patientPhone = row.patientPhone

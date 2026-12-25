@@ -76,5 +76,6 @@ export function fromDatabaseRow(resource, row) {
   return {
     id: `${module.prefix}-${String(row.id).padStart(4, '0')}`,
     ...fields,
+    ...(resource === 'appointments' ? { patientPhone: row.patientPhone ?? null } : {}),
   }
 }
